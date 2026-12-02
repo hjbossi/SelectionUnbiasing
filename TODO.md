@@ -13,7 +13,8 @@ The phase-space-preserving bias (`biasType = 3`).
 Improve the unbiasing until it closes.
 
 - Check the implementation of the basis functions in the code
-  - they match the notes
+  - they match the notes (differences listed in `AnalysisCode/BASIS.md`)
+  - double counting of particle pairs in the EEC: the code sums over $i < k$ (each pair once), the notes over $k \neq l$ (each pair twice)
   - the subjet basis includes the right cuts
 - Input file for the subjet basis (2 parameters), like `eec_terms_example.csv`
 - Find an overcomplete but good-enough basis, to unbias more
