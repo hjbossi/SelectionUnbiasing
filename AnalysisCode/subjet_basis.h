@@ -139,7 +139,8 @@ static std::vector<double> recluster_fastjet_subjet_pts(
         const std::vector<double> &cpt,
         const std::vector<double> &ceta,
         const std::vector<double> &cphi,
-        double R)
+        double R,
+        bool antikt = false)   // anti-kT instead of C/A
 {
     std::vector<fastjet::PseudoJet> constituents;
     constituents.reserve(cpt.size());
@@ -151,7 +152,8 @@ static std::vector<double> recluster_fastjet_subjet_pts(
         constituents.emplace_back(p.px, p.py, p.pz, p.E);   // massless, E-scheme
     }
 
-    const fastjet::JetDefinition jet_def(fastjet::cambridge_algorithm, R);
+    const fastjet::JetDefinition jet_def(antikt ? fastjet::antikt_algorithm
+                                                : fastjet::cambridge_algorithm, R);
     fastjet::ClusterSequence cs(constituents, jet_def);
     const std::vector<fastjet::PseudoJet> subjets = cs.inclusive_jets();
 

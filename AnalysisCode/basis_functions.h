@@ -290,26 +290,33 @@ using Basis = std::vector<std::unique_ptr<BasisFunction>>;
 // (1) Energy-correlator basis function
 //     g = Sum_{pairs, dR<E}  dR^{-A} [ln dR]^B  (pt_i pt_k / norm^2)^m
 // =====================================================================
+//     Options (BasisOptions, from the config file):
+//       pair_factor = 2: sum over k != l (each pair twice, as in the notes);
+//       log_jetpt:       [ln(dR * pT_jet / 100 GeV)]^B instead of [ln dR]^B.
 class EECBasisFunction : public BasisFunction {
 public:
     EECBasisFunction(double A, double B, int m, double E,
-                     double norm, std::string label)
+                     double norm, std::string label,
+                     double pair_factor = 1.0, bool log_jetpt = false)
         : A_(A), B_(B), m_(m), E_(E), norm2_(norm * norm),
+          pair_factor_(pair_factor), log_jetpt_(log_jetpt),
           label_(std::move(label)) {}
 
     bool needs_constituents() const override { return true; }
 
     double evaluate(const JetData& jet) const override {
         double g = 0.0;
+        // ln(dR * pT/100) = ln dR + ln(pT/100)
+        const double log_shift = (log_jetpt_ && jet.pt > 0.0) ? std::log(jet.pt / 100.0) : 0.0;
         for (const ConstituentPair& p : jet.pairs) {
             if (p.dR >= E_) continue;              // angular upper cut
             double val = std::pow(p.dR, -A_);
-            if (B_ > 0.0) val *= std::pow(p.lndR, B_);
+            if (B_ > 0.0) val *= std::pow(p.lndR + log_shift, B_);
             const double z = p.pt_prod / norm2_;
             val *= std::pow(z, static_cast<double>(m_));
             g += val;
         }
-        return g;
+        return pair_factor_ * g;
     }
 
     std::string label() const override { return label_; }
@@ -320,6 +327,8 @@ private:
     int         m_;      // z^m
     double      E_;      // angular upper cut: keep dR < E
     double      norm2_;  // z = pt_i pt_k / norm2_
+    double      pair_factor_;  // 1: pairs i<k; 2: k != l
+    bool        log_jetpt_;    // log argument dR * pT_jet / 100
     std::string label_;
 };
 
@@ -584,6 +593,41 @@ inline std::string subjet_terms_file_from_config(const std::string& config_file)
     return env.GetValue("Unbiasing.SubjetTermsFile", "");
 }
 
+// -------- basis options (code vs notes, see BASIS.md) ------------------
+// Optional keys in the shared config file, written by startBasis.C
+// (basisOptions). A missing key keeps the original behaviour, so older
+// configs give the same basis as before.
+//   Unbiasing.EECPairs          = once (pairs i<k) | twice (k != l, notes)
+//   Unbiasing.EECLogArg         = dR (ln dR) | dR_jetpt (ln(dR pT_jet/100), notes)
+//   Unbiasing.SubjetAlgorithm   = ca | antikt (notes)
+//   Unbiasing.SubjetRadiusScale = none | jetpt (R_sub * 100/pT_jet, notes)
+struct BasisOptions {
+    bool eec_pairs_twice      = false;
+    bool eec_log_jetpt        = false;
+    bool subjet_antikt        = false;
+    bool subjet_radius_jetpt  = false;
+};
+
+inline bool read_option_choice(TEnv& env, const char* key, const char* off, const char* on,
+                               const std::string& config_file) {
+    const std::string v = env.GetValue(key, off);
+    if (v.empty() || v == off) return false;   // empty: cleared by startBasis.C
+    if (v == on) return true;
+    std::fprintf(stderr, "ERROR: %s: %s = '%s', expected '%s' or '%s'.\n",
+                 config_file.c_str(), key, v.c_str(), off, on);
+    std::exit(1);
+}
+
+inline BasisOptions read_basis_options(const std::string& config_file) {
+    TEnv env(config_file.c_str());
+    BasisOptions o;
+    o.eec_pairs_twice     = read_option_choice(env, "Unbiasing.EECPairs", "once", "twice", config_file);
+    o.eec_log_jetpt       = read_option_choice(env, "Unbiasing.EECLogArg", "dR", "dR_jetpt", config_file);
+    o.subjet_antikt       = read_option_choice(env, "Unbiasing.SubjetAlgorithm", "ca", "antikt", config_file);
+    o.subjet_radius_jetpt = read_option_choice(env, "Unbiasing.SubjetRadiusScale", "none", "jetpt", config_file);
+    return o;
+}
+
 // =====================================================================
 //  >>> EDIT HERE to change the basis <<<
 // ---------------------------------------------------------------------
@@ -611,6 +655,10 @@ inline std::string subjet_terms_file_from_config(const std::string& config_file)
 // same way it already does for the two norms.
 // =====================================================================
 struct BasisConfig {
+    // ---- Options (see BasisOptions) ----
+    double eec_pair_factor = 1.0;    // 2: sum over k != l
+    bool   eec_log_jetpt   = false;  // ln(dR * pT_jet / 100)
+
     // ---- Energy-correlator family ----
     bool                     use_eec    = true;                    // off -> subjet-only default
     double                   eec_norm   = 0.0;                     // MUST be set from unbiasing_config.env; z = pt_i pt_k / eec_norm^2
@@ -664,7 +712,8 @@ inline Basis build_basis(const BasisConfig& cfg) {
         for (const EECTermSpec& t : cfg.eec_terms) {
             basis.push_back(std::make_unique<EECBasisFunction>(
                 t.A, t.B, t.m, t.E, cfg.eec_norm,
-                t.label.empty() ? make_eec_label(t) : t.label));
+                t.label.empty() ? make_eec_label(t) : t.label,
+                cfg.eec_pair_factor, cfg.eec_log_jetpt));
         }
     }
 

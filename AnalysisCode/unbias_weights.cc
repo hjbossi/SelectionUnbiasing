@@ -306,6 +306,7 @@ static void read_tree_jets(TTree *t,
                            const RadiusPlan &plan,
                            double dR_min,
                            const std::string &recluster_engine,
+                           const BasisOptions &bopt,
                            JetFn &&cb) {
     const bool array_style = (t->GetBranch(n_branch.c_str()) != nullptr);
     const bool has_source  = (t->GetBranch("source") != nullptr);
@@ -347,11 +348,13 @@ static void read_tree_jets(TTree *t,
                 jd.subjet_pt[rtag] = sp;
             } else {
                 if (!cpt || !ceta || !cphi) { ok = false; break; }
+                // R_sub * 100/pT_jet with SubjetRadiusScale = jetpt (FastJet only,
+                // checked in main); the term stays keyed by the CSV radius.
+                const double Rsub = radius_from_tag(rtag) *
+                    ((bopt.subjet_radius_jetpt && jetpt > 0.0) ? kAngularCutRefPt / jetpt : 1.0);
                 recl[rtag] = use_fastjet_engine
-                    ? recluster_fastjet_subjet_pts(*cpt, *ceta, *cphi,
-                                                   radius_from_tag(rtag))
-                    : recluster_ca_subjet_pts(*cpt, *ceta, *cphi,
-                                              radius_from_tag(rtag));
+                    ? recluster_fastjet_subjet_pts(*cpt, *ceta, *cphi, Rsub, bopt.subjet_antikt)
+                    : recluster_ca_subjet_pts(*cpt, *ceta, *cphi, Rsub);
                 jd.subjet_pt[rtag] = &recl[rtag];
             }
         }
@@ -597,6 +600,14 @@ int main(int argc, char *argv[]) {
         die("Unbiasing.BinCenter in '" + config_file + "' must be positive "
             "(it sets both the momentum norm and the angular-cutoff scaling)");
 
+    // ---- Basis options (Unbiasing.EECPairs, EECLogArg, SubjetAlgorithm,
+    // SubjetRadiusScale; see read_basis_options() in basis_functions.h) ----
+    const BasisOptions bopt = read_basis_options(config_file);
+    std::cout << "Basis options: EEC pairs " << (bopt.eec_pairs_twice ? "k!=l (twice)" : "i<k (once)")
+              << ", EEC log " << (bopt.eec_log_jetpt ? "ln(dR pT_jet/100)" : "ln dR")
+              << ", subjets " << (bopt.subjet_antikt ? "anti-kT" : "C/A")
+              << ", subjet R " << (bopt.subjet_radius_jetpt ? "x 100/pT_jet" : "not scaled") << std::endl;
+
     // ---- pT-dependent EEC angular-cutoff scale ----
     // Both EEC angular cutoffs (the CSV's upper cut E and the --dR-min
     // lower screen) are reference values at kAngularCutRefPt; this bin uses
@@ -724,6 +735,10 @@ int main(int argc, char *argv[]) {
     cfg.eec_norm    = eec_norm;
     cfg.subjet_norm = subjet_norm;
     cfg.eec_dR_min  = dR_min;   // already scaled for this bin
+    cfg.eec_pair_factor = bopt.eec_pairs_twice ? 2.0 : 1.0;
+    cfg.eec_log_jetpt   = bopt.eec_log_jetpt;
+    if ((bopt.subjet_antikt || bopt.subjet_radius_jetpt) && subjet_source != "fastjet")
+        die("Unbiasing.SubjetAlgorithm = antikt / SubjetRadiusScale = jetpt need --subjet-source fastjet");
 
     // EEC term grid: always this bin's config-file CSV (Unbiasing.EECTermsFile),
     // with each E already scaled by angular_cut_scale above.
@@ -804,7 +819,7 @@ int main(int argc, char *argv[]) {
 
         const RadiusPlan tplan = plan_tree_inputs(tt, req, subjet_source, "target");
         read_tree_jets(tt, n_branch, pt_branch, wt_branch, pt_min, pt_max,
-                       req, tplan, dR_min, subjet_source,
+                       req, tplan, dR_min, subjet_source, bopt,
                        [&](const JetData &jd, double x, double w, int /*src*/,
                            double /*jeta*/, double /*jphi*/, double /*jmass*/,
                            bool /*has_jet_kin*/) {
@@ -860,7 +875,7 @@ int main(int argc, char *argv[]) {
 
     const RadiusPlan splan = plan_tree_inputs(tree, req, subjet_source, "source");
     read_tree_jets(tree, n_branch, pt_branch, wt_branch, pt_min, pt_max,
-                   req, splan, dR_min, subjet_source,
+                   req, splan, dR_min, subjet_source, bopt,
                    [&](const JetData &jd, double x, double w, int src,
                        double jeta, double jphi, double jmass, bool /*has_jet_kin*/) {
                        pts.push_back(x); base_w.push_back(w); sources.push_back(src);

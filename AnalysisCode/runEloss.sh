@@ -7,6 +7,10 @@
 # see driveBinsEloss.C). The input needs a pTHat range above the bins, e.g.
 #   UNBIAS_PTHAT_MIN=60 UNBIAS_PTHAT_MAX=600 ../PYTHIA/generate.sh 4000000 16 ../Output/MCOutput_4M_hipt
 #
+# UNBIAS_TREES_FROM=<sample tag> (and optionally UNBIAS_TREES_DIR) reuses the trees of an earlier
+# run with the same parameter set and only refits, e.g. for a new basis (UNBIAS_BASIS, see
+# driveBinsEloss.C). The two bins are fitted in parallel.
+#
 # Needs the same environment as the power-law chain (see SETUP.md).
 set -e
 
@@ -56,16 +60,30 @@ root -l -b -q "driveBinsEloss.C(\"$INPUT_DIR\")"
 # the bin, so as in runQuench.sh the fit has no pT cut and the pT histograms reach HI + 200 GeV.
 if [ "${UNBIAS_FILL:-0}" = 1 ]; then NOREMOVAL=1; else NOREMOVAL=; fi
 
-# 2. unbiasing weights (with removal, both samples have their pT in the bin)
-for B in "100 140" "140 180"; do
-  set -- $B; LO=$1; HI=$2
+# 2. unbiasing weights (with removal, both samples have their pT in the bin), both bins in
+# parallel; each bin's output goes to its own log, printed in order afterwards
+fit_bin() {
+  LO=$1; HI=$2
   ./unbias_weights \
     --input $FILES/startBasis_${LO}_${HI}_${T}.root --tree tBiased \
     --target-input $FILES/startBasis_${LO}_${HI}_${T}.root --target-tree tRef \
     --config $FILES/unbiasing_config_${LO}_${HI}_${T}.env \
     $([ -n "$NOREMOVAL" ] && echo "--pt-min 0 --pt-max 1e9" || echo "--pt-min $LO --pt-max $HI") --subjet-source fastjet \
     --out $FILES/unbias_weights_${LO}_${HI}_${T}.root --mode run ${FIT_ARGS}
+}
+PIDS=
+for B in "100 140" "140 180"; do
+  set -- $B
+  fit_bin $1 $2 > $FILES/fit_${1}_${2}_${T}.log 2>&1 &
+  PIDS="$PIDS $!"
 done
+FAIL=0
+for P in $PIDS; do wait $P || FAIL=1; done
+for B in "100 140" "140 180"; do
+  set -- $B
+  cat $FILES/fit_${1}_${2}_${T}.log && rm $FILES/fit_${1}_${2}_${T}.log
+done
+[ $FAIL = 0 ] || { echo "runEloss.sh: a fit failed (see above)" >&2; exit 1; }
 
 # 3. validation plots (file names get _<LO>_<HI>_eloss_<set>_<tag>)
 SUBSTRUCTURE_BINNING="--mass-bins 30 --rg-bins 13 --kt-bins 20 --broadening-bins 25 --tau-bins 25"

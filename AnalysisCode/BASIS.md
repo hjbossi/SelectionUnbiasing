@@ -191,3 +191,14 @@ $\color{blue}{\text{Code vs notes:}}$
 | `plot_unbias_weights.cc`, `plot_mpl.py` | plot the stored $g_k$ |
 
 `unbias_weights` overrides: `--subjet-terms <csv>`; `--subjet-radii` / `--subjet-R` with `--subjet-powers` (radii × powers); `--basis-eec off`. A config with `Unbiasing.SubjetRadii` instead of `Unbiasing.SubjetTermsFile` (older `startBasis.C`) pairs those radii with `--subjet-powers` (default $1, \dots, 12$).
+
+Basis options in the config (written by `startBasis.C` from `basisOptions`, read by `read_basis_options()` in [basis_functions.h](basis_functions.h)); a missing key keeps the original behaviour:
+
+| key | values (original first) |
+|---|---|
+| `Unbiasing.EECPairs` | `once` ($i<k$), `twice` ($k \neq l$) |
+| `Unbiasing.EECLogArg` | `dR` ($\ln \Delta R$), `dR_jetpt` ($\ln(\Delta R\, p_{\mathrm{T}}/100\ \mathrm{GeV})$, jet $p_{\mathrm{T}}$) |
+| `Unbiasing.SubjetAlgorithm` | `ca`, `antikt` |
+| `Unbiasing.SubjetRadiusScale` | `none`, `jetpt` ($R \times 100\ \mathrm{GeV}/p_{\mathrm{T}}$, jet $p_{\mathrm{T}}$) |
+
+`driveBinsEloss.C` picks the CSV files and options by `UNBIAS_BASIS`: `orig` ([eec_basis.csv](eec_basis.csv), [subjet_basis.csv](subjet_basis.csv), no options), `fix1` ([eec_basis_fix1.csv](eec_basis_fix1.csv): $A = 1, 1, 1.5$, 15 terms; [subjet_basis_fix1.csv](subjet_basis_fix1.csv): $R = 0.05, 0.10$; all four options on). `one_signA`, `one_pairs`, `one_log`, `one_antikt`, `one_radii`: `orig` with a single fix1 change (the fix1 EEC file; `EECPairs=twice`; `EECLogArg=dR_jetpt`; `SubjetAlgorithm=antikt`; the fix1 subjet file with `SubjetRadiusScale=jetpt`). `UNBIAS_TREES_FROM=<sample tag>` (with `UNBIAS_TREES_DIR`) reuses the trees of an earlier run and only writes the configs.

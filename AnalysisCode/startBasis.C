@@ -14,6 +14,7 @@
 #define STARTBASIS_C_INCLUDED
 
 #include <TFile.h>
+#include <TObjString.h>
 #include <TChain.h>
 #include <TTreeReader.h>
 #include <TTreeReaderValue.h>
@@ -171,6 +172,79 @@ inline void unbiasMplStartBasisPlot(const TString& outFile, const TString& plots
 
 // ----------------------------------------------------
 
+// Writes the shared analysis config (bin, basis CSV files, basis options) to
+// configFile; called by startBasis() and, to reuse existing trees with a new
+// basis, by driveBinsEloss.C (UNBIAS_TREES_FROM). Returns false on error.
+bool writeUnbiasingConfig(const char* configFile, double pTLow, double pTHigh, double binCenter,
+                          const char* subjetTermsFile, const char* eecTermsFile,
+                          const char* basisOptions) {
+  const double binCenterUsed = (binCenter > 0.0) ? binCenter : 0.5 * (pTLow + pTHigh);
+
+  // -----------------------------
+  // Per-bin subjet terms + EEC term grid
+  // -----------------------------
+  // subjetTermsFile / eecTermsFile are paths to this bin's subjet (R, n) and
+  // EEC (A, B, m, E) CSV files; if one is left empty, its compiled default
+  // (default_subjet_moments() / default_eec_terms()) is written to a file
+  // next to configFile, so a new bin starts from a sane basis that can then
+  // be hand-edited. Both are read back strictly by unbias_weights.cc --
+  // there is no hard-coded fallback downstream.
+  std::string base = configFile;
+  {
+    const std::string suffix = ".env";
+    if (base.size() > suffix.size() &&
+        base.compare(base.size() - suffix.size(), suffix.size(), suffix) == 0)
+      base = base.substr(0, base.size() - suffix.size());
+  }
+  std::string subjetTermsFilePath = subjetTermsFile;
+  if (subjetTermsFilePath.empty()) {
+    subjetTermsFilePath = base + "_subjet_terms.csv";
+    write_subjet_terms_csv(subjetTermsFilePath, default_subjet_moments());
+    std::cout << "No subjetTermsFile given; wrote default subjet terms to '"
+              << subjetTermsFilePath << "'" << std::endl;
+  }
+  std::string eecTermsFilePath = eecTermsFile;
+  if (eecTermsFilePath.empty()) {
+    eecTermsFilePath = base + "_eec_terms.csv";
+    write_eec_terms_csv(eecTermsFilePath, default_eec_terms());
+    std::cout << "No eecTermsFile given; wrote default EEC term grid to '"
+              << eecTermsFilePath << "'" << std::endl;
+  }
+
+  {
+    TEnv config(configFile);
+    config.SetValue("Unbiasing.BinCenter", binCenterUsed);
+    config.SetValue("Unbiasing.PtLow", pTLow);
+    config.SetValue("Unbiasing.PtHigh", pTHigh);
+    config.SetValue("Unbiasing.SubjetTermsFile", subjetTermsFilePath.c_str());
+    config.SetValue("Unbiasing.EECTermsFile", eecTermsFilePath.c_str());
+    for (const char* key : {"EECPairs", "EECLogArg", "SubjetAlgorithm", "SubjetRadiusScale"})
+      config.SetValue(Form("Unbiasing.%s", key), "");   // cleared, then set below if given
+    {
+      TString opts(basisOptions ? basisOptions : "");
+      TObjArray* items = opts.Tokenize(";");
+      for (int i = 0; i < items->GetEntries(); ++i) {
+        TString kv = ((TObjString*)items->At(i))->GetString().Strip(TString::kBoth);
+        const int eq = kv.Index("=");
+        if (eq <= 0) { std::cerr << "startBasis: basisOptions item '" << kv << "' is not Key=Value" << std::endl; continue; }
+        TString key = kv(0, eq), value = kv(eq + 1, kv.Length());
+        key = key.Strip(TString::kBoth);
+        value = value.Strip(TString::kBoth);
+        config.SetValue("Unbiasing." + key, value.Data());
+      }
+      delete items;
+    }
+    config.SaveLevel(kEnvLocal);
+    std::cout << "Wrote shared analysis config to '" << configFile << "'"
+              << "  (BinCenter=" << binCenterUsed
+              << ", PtLow=" << pTLow << ", PtHigh=" << pTHigh
+              << ", SubjetTermsFile=" << subjetTermsFilePath
+              << ", EECTermsFile=" << eecTermsFilePath << ")" << std::endl;
+  }
+
+  return true;
+}
+
 // main function
 void startBasis(const char* inputDir = "/path/to/MCOutput/",  // no sensible default: always pass your own
                 const char* outFile  = "startBasis_output.root",
@@ -243,7 +317,11 @@ void startBasis(const char* inputDir = "/path/to/MCOutput/",  // no sensible def
                 // logit-normal survival function with scale epsBar (GeV) and
                 // width lnSigma. Reference = original pT in the window; biased
                 // = pT of the remaining particles in the window.
-                double epsBar = 10.0) {
+                double epsBar = 10.0,
+                // Basis options written to configFile as Unbiasing.<Key> = <Value>,
+                // "Key=Value;Key=Value" (see read_basis_options() in
+                // basis_functions.h). Empty: none written (original basis).
+                const char* basisOptions = "") {
 
   if (biasType < 0 || biasType > 3) {
     std::cerr << "startBasis: biasType = " << biasType << " is not 0, 1, 2 or 3 (see BIAS.md)" << std::endl;
@@ -274,53 +352,8 @@ void startBasis(const char* inputDir = "/path/to/MCOutput/",  // no sensible def
   // tool in the chain reads back (see read_bin_center() in
   // basis_functions.h) instead of hard-coding the number (previously
   // 120.0, duplicated in three separate places).
-  const double binCenterUsed = (binCenter > 0.0) ? binCenter : 0.5 * (pTLow + pTHigh);
-
-  // -----------------------------
-  // Per-bin subjet terms + EEC term grid
-  // -----------------------------
-  // subjetTermsFile / eecTermsFile are paths to this bin's subjet (R, n) and
-  // EEC (A, B, m, E) CSV files; if one is left empty, its compiled default
-  // (default_subjet_moments() / default_eec_terms()) is written to a file
-  // next to configFile, so a new bin starts from a sane basis that can then
-  // be hand-edited. Both are read back strictly by unbias_weights.cc --
-  // there is no hard-coded fallback downstream.
-  std::string base = configFile;
-  {
-    const std::string suffix = ".env";
-    if (base.size() > suffix.size() &&
-        base.compare(base.size() - suffix.size(), suffix.size(), suffix) == 0)
-      base = base.substr(0, base.size() - suffix.size());
-  }
-  std::string subjetTermsFilePath = subjetTermsFile;
-  if (subjetTermsFilePath.empty()) {
-    subjetTermsFilePath = base + "_subjet_terms.csv";
-    write_subjet_terms_csv(subjetTermsFilePath, default_subjet_moments());
-    std::cout << "No subjetTermsFile given; wrote default subjet terms to '"
-              << subjetTermsFilePath << "'" << std::endl;
-  }
-  std::string eecTermsFilePath = eecTermsFile;
-  if (eecTermsFilePath.empty()) {
-    eecTermsFilePath = base + "_eec_terms.csv";
-    write_eec_terms_csv(eecTermsFilePath, default_eec_terms());
-    std::cout << "No eecTermsFile given; wrote default EEC term grid to '"
-              << eecTermsFilePath << "'" << std::endl;
-  }
-
-  {
-    TEnv config(configFile);
-    config.SetValue("Unbiasing.BinCenter", binCenterUsed);
-    config.SetValue("Unbiasing.PtLow", pTLow);
-    config.SetValue("Unbiasing.PtHigh", pTHigh);
-    config.SetValue("Unbiasing.SubjetTermsFile", subjetTermsFilePath.c_str());
-    config.SetValue("Unbiasing.EECTermsFile", eecTermsFilePath.c_str());
-    config.SaveLevel(kEnvLocal);
-    std::cout << "Wrote shared analysis config to '" << configFile << "'"
-              << "  (BinCenter=" << binCenterUsed
-              << ", PtLow=" << pTLow << ", PtHigh=" << pTHigh
-              << ", SubjetTermsFile=" << subjetTermsFilePath
-              << ", EECTermsFile=" << eecTermsFilePath << ")" << std::endl;
-  }
+  if (!writeUnbiasingConfig(configFile, pTLow, pTHigh, binCenter, subjetTermsFile, eecTermsFile, basisOptions))
+    return;
 
   std::vector<string> files;
   GetFiles(inputDir, files);
