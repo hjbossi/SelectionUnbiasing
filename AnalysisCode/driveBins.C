@@ -66,8 +66,8 @@ void driveBins(const char* inputDirArg = "") {
   const double d = 0.1;
   const unsigned rngSeed = 12345;
   const double binCenter = -1.0;              // derive from the pT window (midpoint); also sets the EEC angular-cutoff scale 100/BinCenter
-  const char* subjetTermsFile = "subjet_basis.csv";   // subjet (R, n) terms, see BASIS.md
-  const char* eecTermsFile = "eec_basis.csv";         // EEC (A, B, m, E) terms, see BASIS.md
+  const char* subjetTermsFile = "subjet_basis.csv";   // subjet (R, n) terms, in ../Input, see BASIS.md
+  const char* eecTermsFile = "eec_basis.csv";         // EEC (A, B, m, E) terms, in ../Input, see BASIS.md
   // How the reference and biased samples are built (startBasis fillMode, see BIAS.md), from $UNBIAS_FILL:
   // 0 = partly biased (default): X = Y, biased = kept X + Y'; 1 = fully biased: biased = the kept jets only.
   const char* envFill = gSystem->Getenv("UNBIAS_FILL");

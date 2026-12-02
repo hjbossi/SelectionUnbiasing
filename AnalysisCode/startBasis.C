@@ -172,6 +172,16 @@ inline void unbiasMplStartBasisPlot(const TString& outFile, const TString& plots
 
 // ----------------------------------------------------
 
+// Basis CSV files (EEC and subjet terms) live in Input/, next to Output/. A bare
+// file name (no '/') is taken from there; a path is used as given. Paths are
+// relative to AnalysisCode/, where the drivers and unbias_weights run.
+const char* kBasisInputDir = "../Input";
+std::string basisInputPath(const char* name) {
+  const std::string s = name ? name : "";
+  if (s.empty() || s.find('/') != std::string::npos) return s;
+  return std::string(kBasisInputDir) + "/" + s;
+}
+
 // Writes the shared analysis config (bin, basis CSV files, basis options) to
 // configFile; called by startBasis() and, to reuse existing trees with a new
 // basis, by driveBinsEloss.C (UNBIAS_TREES_FROM). Returns false on error.
@@ -183,8 +193,8 @@ bool writeUnbiasingConfig(const char* configFile, double pTLow, double pTHigh, d
   // -----------------------------
   // Per-bin subjet terms + EEC term grid
   // -----------------------------
-  // subjetTermsFile / eecTermsFile are paths to this bin's subjet (R, n) and
-  // EEC (A, B, m, E) CSV files; if one is left empty, its compiled default
+  // subjetTermsFile / eecTermsFile are this bin's subjet (R, n) and
+  // EEC (A, B, m, E) CSV files (see basisInputPath); if one is left empty, its compiled default
   // (default_subjet_moments() / default_eec_terms()) is written to a file
   // next to configFile, so a new bin starts from a sane basis that can then
   // be hand-edited. Both are read back strictly by unbias_weights.cc --
@@ -196,20 +206,26 @@ bool writeUnbiasingConfig(const char* configFile, double pTLow, double pTHigh, d
         base.compare(base.size() - suffix.size(), suffix.size(), suffix) == 0)
       base = base.substr(0, base.size() - suffix.size());
   }
-  std::string subjetTermsFilePath = subjetTermsFile;
+  std::string subjetTermsFilePath = basisInputPath(subjetTermsFile);
   if (subjetTermsFilePath.empty()) {
     subjetTermsFilePath = base + "_subjet_terms.csv";
     write_subjet_terms_csv(subjetTermsFilePath, default_subjet_moments());
     std::cout << "No subjetTermsFile given; wrote default subjet terms to '"
               << subjetTermsFilePath << "'" << std::endl;
   }
-  std::string eecTermsFilePath = eecTermsFile;
+  std::string eecTermsFilePath = basisInputPath(eecTermsFile);
   if (eecTermsFilePath.empty()) {
     eecTermsFilePath = base + "_eec_terms.csv";
     write_eec_terms_csv(eecTermsFilePath, default_eec_terms());
     std::cout << "No eecTermsFile given; wrote default EEC term grid to '"
               << eecTermsFilePath << "'" << std::endl;
   }
+
+  for (const std::string& f : {subjetTermsFilePath, eecTermsFilePath})
+    if (gSystem->AccessPathName(f.c_str())) {
+      std::cerr << "writeUnbiasingConfig: basis file '" << f << "' not found" << std::endl;
+      return false;
+    }
 
   {
     TEnv config(configFile);
@@ -268,7 +284,7 @@ void startBasis(const char* inputDir = "/path/to/MCOutput/",  // no sensible def
                 // read_subjet_terms_csv() / read_eec_terms_from_config().
                 // Path to a small per-bin CSV file (header "R,n", one subjet
                 // radius and pT power per row) holding this bin's subjet
-                // terms, e.g. subjet_basis.csv. Leave empty to auto-generate
+                // terms, e.g. subjet_basis.csv (in ../Input, see basisInputPath). Leave empty to auto-generate
                 // one next to configFile from default_subjet_moments().
                 const char* subjetTermsFile = "",
                 // Path to a small per-bin CSV file (header "A,B,m,E", one

@@ -5,13 +5,9 @@ Output/
 *.env
 *.env.bak
 # CSV files (e.g. per-bin EEC terms written by startBasis.C), except the
-# hand-written basis files, which must stay tracked
+# hand-written basis files in Input/, which must stay tracked
 *.csv
-!AnalysisCode/eec_terms_example.csv
-!AnalysisCode/eec_basis.csv
-!AnalysisCode/subjet_basis.csv
-!AnalysisCode/eec_basis_fix*.csv
-!AnalysisCode/subjet_basis_fix*.csv
+!Input/*.csv
 # plots written by startBasis.C / plot_unbias_weights
 jetPtShift_TChainReader_*.pdf
 plot_*.pdf

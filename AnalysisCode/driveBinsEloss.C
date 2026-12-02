@@ -10,7 +10,7 @@
 // pT into them), e.g. MCOutput_4M_hipt (UNBIAS_PTHAT_MIN=60 UNBIAS_PTHAT_MAX=600).
 //
 // Named parameter sets (UNBIAS_ELOSS_PARAMS, default eb10_s1): epsBar [GeV], sigma.
-// Basis variants (UNBIAS_BASIS, default orig): EEC and subjet CSV files and the basis
+// Basis variants (UNBIAS_BASIS, default orig): EEC and subjet CSV files (in ../Input) and the basis
 // options written to the config (see read_basis_options() in basis_functions.h and the
 // fixes in eloss_bias_closure.ipynb). Give each variant its own UNBIAS_TAG.
 // UNBIAS_TREES_FROM=<sample tag>: reuse the trees of an earlier run (same parameter set)
@@ -39,11 +39,15 @@ void driveBinsEloss(const char* inputDirArg = "") {
     // fix1: A > 0, pairs k != l, ln(dR pT/100), anti-kT subjets at R_sub = 0.05, 0.1 scaled by 100/pT
     {"fix1", "subjet_basis_fix1.csv", "eec_basis_fix1.csv", "EECPairs=twice;EECLogArg=dR_jetpt;SubjetAlgorithm=antikt;SubjetRadiusScale=jetpt"},
     // the fix 1 changes one at a time on top of orig
+    // fix2: fix1 with the basis of the notes (Table 3: 5 EEC terms; Eq. 4.26: nu = 3, 5, 7, 9 at R_sub = 0.05, 3, 5 at 0.1)
+    {"fix2", "subjet_basis_fix2.csv", "eec_basis_fix2.csv", "EECPairs=twice;EECLogArg=dR_jetpt;SubjetAlgorithm=antikt;SubjetRadiusScale=jetpt"},
     {"one_signA", "subjet_basis.csv", "eec_basis_fix1.csv", ""},
     {"one_pairs", "subjet_basis.csv", "eec_basis.csv", "EECPairs=twice"},
     {"one_log", "subjet_basis.csv", "eec_basis.csv", "EECLogArg=dR_jetpt"},
     {"one_antikt", "subjet_basis.csv", "eec_basis.csv", "SubjetAlgorithm=antikt"},
     {"one_radii", "subjet_basis_fix1.csv", "eec_basis.csv", "SubjetRadiusScale=jetpt"},
+    {"one_eecnotes", "subjet_basis.csv", "eec_basis_fix2.csv", ""},
+    {"one_sjnotes", "subjet_basis_fix2.csv", "eec_basis.csv", ""},
   };
   const char* envBasis = gSystem->Getenv("UNBIAS_BASIS");
   const TString basisName = (envBasis && envBasis[0]) ? envBasis : "orig";
@@ -51,7 +55,7 @@ void driveBinsEloss(const char* inputDirArg = "") {
   for (const BasisVariant& v : variants)
     if (basisName == v.name) bv = &v;
   if (!bv) {
-    std::cerr << "driveBinsEloss: UNBIAS_BASIS=" << basisName << " is not a known variant (orig, fix1, one_signA, one_pairs, one_log, one_antikt, one_radii)" << std::endl;
+    std::cerr << "driveBinsEloss: UNBIAS_BASIS=" << basisName << " is not a known variant (orig, fix1, fix2, one_signA, one_pairs, one_log, one_antikt, one_radii, one_eecnotes, one_sjnotes)" << std::endl;
     return;
   }
   const char* subjetTermsFile = bv->subjetTermsFile;   // subjet (R, n) terms, see BASIS.md

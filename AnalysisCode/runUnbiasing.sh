@@ -11,13 +11,13 @@
 # NOTE: run driveBins.C first (root -l -b -q 'driveBins.C("/path/to/MCOutput/")'). It
 # calls startBasis.C once per bin, writing each bin's own
 # startBasis_<bin>.root and unbiasing_config_<bin>.env (bin center + pT window +
-# the paths of the subjet_basis.csv and eec_basis.csv basis files, see BASIS.md).
+# the paths of the ../Input/subjet_basis.csv and eec_basis.csv basis files, see BASIS.md).
 #
 # NOTE: each unbiasing_config_<bin>.env must carry "Unbiasing.SubjetTermsFile"
 # (or, from an older startBasis.C, "Unbiasing.SubjetRadii") and
 # "Unbiasing.EECTermsFile" -- unbias_weights.cc aborts if they are missing.
 # To fit an older output with the subjet_basis.csv terms without rerunning
-# driveBins.C, pass --subjet-terms subjet_basis.csv to unbias_weights.
+# driveBins.C, pass --subjet-terms ../Input/subjet_basis.csv to unbias_weights.
 #
 # NOTE: subjet_basis.h now links against a standalone FastJet install
 # (in addition to the original dependency-free homemade C/A reclustering,

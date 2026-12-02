@@ -32,8 +32,8 @@ void driveBinsQuench(const char* inputDirArg = "") {
   const double p = 8.0, d = 0.1;       // power-law parameters, ignored
   const unsigned rngSeed = 12345;
   const double binCenter = -1.0;       // midpoint of the pT window
-  const char* subjetTermsFile = "subjet_basis.csv";   // subjet (R, n) terms, see BASIS.md
-  const char* eecTermsFile = "eec_basis.csv";         // EEC (A, B, m, E) terms, see BASIS.md
+  const char* subjetTermsFile = "subjet_basis.csv";   // subjet (R, n) terms, in ../Input, see BASIS.md
+  const char* eecTermsFile = "eec_basis.csv";         // EEC (A, B, m, E) terms, in ../Input, see BASIS.md
   const int biasType = 2;              // quenching
 
   struct QParams { const char* name; double mu, sigma; };

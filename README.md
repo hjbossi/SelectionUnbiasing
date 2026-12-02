@@ -21,7 +21,7 @@ The basis is configurable and may mix two families in any combination
        g = Σ_subjets (pT_subjet / norm)^n
 
    one function per (R, n) row of the subjet terms CSV
-   (`AnalysisCode/subjet_basis.csv`: R = 0.10, 0.20 and n = 1, …, 12).
+   (`Input/subjet_basis.csv`: R = 0.10, 0.20 and n = 1, …, 12).
    The run scripts recluster the C/A subjets from the constituents with
    FastJet (`--subjet-source fastjet`, `AnalysisCode/subjet_basis.h`); stored
    `subjet_pt_R0pXX` branches are read only with `--subjet-source precomputed`
@@ -67,14 +67,14 @@ The config file carries:
 - `Unbiasing.PtLow` / `Unbiasing.PtHigh` — the bin's pT window.
 - `Unbiasing.SubjetTermsFile` — path to this bin's subjet terms, a small CSV
   file with header `R,n` (subjet radius, pT power) and one term per row; the
-  drivers use `AnalysisCode/subjet_basis.csv`. Configs written by an older
+  drivers use `Input/subjet_basis.csv`. Configs written by an older
   `startBasis.C` carry `Unbiasing.SubjetRadii` (a comma list of radii)
   instead, each radius paired with `--subjet-powers`.
 - `Unbiasing.EECTermsFile` — path to this bin's EEC term grid, a small CSV
   file with header `A,B,m,E` and one term per row. If `startBasis.C` isn't
   given a path, it auto-generates one next to the config file from a
   compiled default grid, which can then be hand-edited for that bin. The
-  drivers use `AnalysisCode/eec_basis.csv`.
+  drivers use `Input/eec_basis.csv`.
 
 `--subjet-terms <csv>` replaces the config-file subjet terms; `--subjet-radii` /
 `--subjet-R` / `--subjet-powers` rebuild them as radii × powers. There is no
@@ -366,9 +366,9 @@ expected ratio for both bias types.
 - `AnalysisCode/BIAS.md`: how the power-law and log-normal pT biases are applied
 - `AnalysisCode/plot_pt_bias.ipynb`: biased vs unbiased pT spectrum and expected ratio, for both bias types
 - `AnalysisCode/BASIS.md`: the basis functions used in the fit, their cuts and normalisation, and where each is in the code
-- `AnalysisCode/eec_basis.csv`: EEC term grid used by the drivers (`A,B,m,E`)
-- `AnalysisCode/subjet_basis.csv`: subjet terms used by the drivers (`R,n`)
-- `AnalysisCode/eec_terms_example.csv`: example per-bin EEC term grid (reproduces the original compiled default grid)
+- `Input/eec_basis.csv`: EEC term grid used by the drivers (`A,B,m,E`)
+- `Input/subjet_basis.csv`: subjet terms used by the drivers (`R,n`)
+- `Input/eec_terms_example.csv`: example per-bin EEC term grid (reproduces the original compiled default grid)
 - `AnalysisCode/basis_functions.h`: configurable basis framework (subjet moments + EEC), per-bin config-file readers (`read_bin_center`/`read_subjet_terms_csv`/`read_eec_terms_from_config`), EEC and subjet terms CSV readers/writers
 - `AnalysisCode/subjet_basis.h`: subjet reclustering — two interchangeable C/A engines (homemade, standalone-FastJet); requires linking against FastJet
 - `AnalysisCode/jet_observables.h`: jet-substructure **crosscheck-only** observables used by `plot_unbias_weights.cc` (never the fit) — Soft Drop R_g/k_T (base FastJet only), N-subjettiness (optional fastjet-contrib), and the broadening/generalised-angularity width

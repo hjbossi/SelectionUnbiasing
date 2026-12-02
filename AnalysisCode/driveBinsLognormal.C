@@ -37,8 +37,8 @@ void driveBinsLognormal(const char* inputDirArg = "") {
   const double p = 8.0, d = 0.1;       // power-law parameters, ignored when biasType = 1
   const unsigned rngSeed = 12345;
   const double binCenter = -1.0;       // midpoint of the pT window
-  const char* subjetTermsFile = "subjet_basis.csv";   // subjet (R, n) terms, see BASIS.md
-  const char* eecTermsFile = "eec_basis.csv";         // EEC (A, B, m, E) terms, see BASIS.md
+  const char* subjetTermsFile = "subjet_basis.csv";   // subjet (R, n) terms, in ../Input, see BASIS.md
+  const char* eecTermsFile = "eec_basis.csv";         // EEC (A, B, m, E) terms, in ../Input, see BASIS.md
   const int biasType = 1;              // log-normal
   // Named parameter set (see the top of this file), from $UNBIAS_LN_PARAMS:
   //   name, mu for bin 1 (100-140), mu for bin 2 (140-180), sigma, norm

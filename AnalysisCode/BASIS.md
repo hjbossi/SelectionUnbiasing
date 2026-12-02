@@ -47,7 +47,7 @@ $$g = \sum_{i<k,\ \Delta R_{ik} < E} \Delta R_{ik}^{-A}\,\big[\ln \Delta R_{ik}\
 - $[\ln \Delta R]^B$ only for $B > 0$; $\ln \Delta R < 0$, so the term has sign $(-1)^B$.
 - $A < 0$ gives $\Delta R^{|A|}$; $m$ is an integer ($2m$ powers of constituent $p_{\mathrm{T}}$).
 
-[eec_basis.csv](eec_basis.csv) (`A,B,m,E`), 15 terms:
+[eec_basis.csv](../Input/eec_basis.csv) (`A,B,m,E`), 15 terms:
 
 | $A$ | $B$ | $m$ | $E$ | $E$ used, 100–140 | $E$ used, 140–180 |
 |---|---|---|---|---|---|
@@ -138,7 +138,7 @@ $$g = \sum_{\mathrm{subjets\ at}\ R} \left(\frac{p_{\mathrm{T,subjet}}}{\mathrm{
 - No cuts on the subjets (no minimum $p_{\mathrm{T}}$, no distance to the jet axis).
 - $R$ is not scaled with $\mathrm{norm}$, and must be a multiple of 0.01.
 
-[subjet_basis.csv](subjet_basis.csv) (`R,n`), 24 terms: $R = 0.10, 0.20$, each with $n = 1, \dots, 12$.
+[subjet_basis.csv](../Input/subjet_basis.csv) (`R,n`), 24 terms: $R = 0.10, 0.20$, each with $n = 1, \dots, 12$.
 
 $\color{red}{\text{Notes, Eq. (4.22): subjets from anti-}k_T\text{ with E-scheme recombination at fixed }R_{\mathrm{sub}} < R.}$
 
@@ -182,8 +182,8 @@ $\color{blue}{\text{Code vs notes:}}$
 
 | file | role |
 |---|---|
-| [subjet_basis.csv](subjet_basis.csv), [eec_basis.csv](eec_basis.csv) | the terms, shared by all bins |
-| `driveBins*.C` | pass both files to `startBasis()` (`subjetTermsFile`, `eecTermsFile`) |
+| [subjet_basis.csv](../Input/subjet_basis.csv), [eec_basis.csv](../Input/eec_basis.csv) | the terms, shared by all bins; all basis CSV files live in `Input/` (next to `Output/`) |
+| `driveBins*.C` | pass both file names to `startBasis()` (`subjetTermsFile`, `eecTermsFile`); `basisInputPath()` in `startBasis.C` resolves a bare name to `../Input/<name>` |
 | [startBasis.C:315](startBasis.C#L315) | writes `Unbiasing.BinCenter`, `Unbiasing.SubjetTermsFile`, `Unbiasing.EECTermsFile` to `unbiasing_config_<bin>_<tag>.env` |
 | [unbias_weights.cc:614](unbias_weights.cc#L614) | reads the config and both CSV files, scales $E$ and $\Delta R_{\min}$ |
 | [basis_functions.h:634](basis_functions.h#L634) | `build_basis`: EEC terms, then subjet moments by radius |
@@ -201,4 +201,4 @@ Basis options in the config (written by `startBasis.C` from `basisOptions`, read
 | `Unbiasing.SubjetAlgorithm` | `ca`, `antikt` |
 | `Unbiasing.SubjetRadiusScale` | `none`, `jetpt` ($R \times 100\ \mathrm{GeV}/p_{\mathrm{T}}$, jet $p_{\mathrm{T}}$) |
 
-`driveBinsEloss.C` picks the CSV files and options by `UNBIAS_BASIS`: `orig` ([eec_basis.csv](eec_basis.csv), [subjet_basis.csv](subjet_basis.csv), no options), `fix1` ([eec_basis_fix1.csv](eec_basis_fix1.csv): $A = 1, 1, 1.5$, 15 terms; [subjet_basis_fix1.csv](subjet_basis_fix1.csv): $R = 0.05, 0.10$; all four options on). `one_signA`, `one_pairs`, `one_log`, `one_antikt`, `one_radii`: `orig` with a single fix1 change (the fix1 EEC file; `EECPairs=twice`; `EECLogArg=dR_jetpt`; `SubjetAlgorithm=antikt`; the fix1 subjet file with `SubjetRadiusScale=jetpt`). `UNBIAS_TREES_FROM=<sample tag>` (with `UNBIAS_TREES_DIR`) reuses the trees of an earlier run and only writes the configs.
+`driveBinsEloss.C` picks the CSV files and options by `UNBIAS_BASIS`: `orig` ([eec_basis.csv](../Input/eec_basis.csv), [subjet_basis.csv](../Input/subjet_basis.csv), no options), `fix1` ([eec_basis_fix1.csv](../Input/eec_basis_fix1.csv): $A = 1, 1, 1.5$, 15 terms; [subjet_basis_fix1.csv](../Input/subjet_basis_fix1.csv): $R = 0.05, 0.10$; all four options on), `fix2` ([eec_basis_fix2.csv](../Input/eec_basis_fix2.csv): the 5 terms of Table 3 of the notes; [subjet_basis_fix2.csv](../Input/subjet_basis_fix2.csv): $\nu = 3, 5, 7, 9$ at $R_{\mathrm{sub}} = 0.05$, $\nu = 3, 5$ at 0.10, Eq. 4.26; same options as `fix1`). `one_signA`, `one_pairs`, `one_log`, `one_antikt`, `one_radii`: `orig` with a single fix1 change (the fix1 EEC file; `EECPairs=twice`; `EECLogArg=dR_jetpt`; `SubjetAlgorithm=antikt`; the fix1 subjet file with `SubjetRadiusScale=jetpt`). `UNBIAS_TREES_FROM=<sample tag>` (with `UNBIAS_TREES_DIR`) reuses the trees of an earlier run and only writes the configs.
