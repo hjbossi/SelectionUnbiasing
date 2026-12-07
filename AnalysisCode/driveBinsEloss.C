@@ -41,6 +41,8 @@ void driveBinsEloss(const char* inputDirArg = "") {
     // the fix 1 changes one at a time on top of orig
     // fix2: fix1 with the basis of the notes (Table 3: 5 EEC terms; Eq. 4.26: nu = 3, 5, 7, 9 at R_sub = 0.05, 3, 5 at 0.1)
     {"fix2", "subjet_basis_fix2.csv", "eec_basis_fix2.csv", "EECPairs=twice;EECLogArg=dR_jetpt;SubjetAlgorithm=antikt;SubjetRadiusScale=jetpt"},
+    // fix2_refeec: fix2 without the Table 3 EEC terms (the 15 reference terms with A > 0, eec_basis_fix1.csv)
+    {"fix2_refeec", "subjet_basis_fix2.csv", "eec_basis_fix1.csv", "EECPairs=twice;EECLogArg=dR_jetpt;SubjetAlgorithm=antikt;SubjetRadiusScale=jetpt"},
     {"one_signA", "subjet_basis.csv", "eec_basis_fix1.csv", ""},
     {"one_pairs", "subjet_basis.csv", "eec_basis.csv", "EECPairs=twice"},
     {"one_log", "subjet_basis.csv", "eec_basis.csv", "EECLogArg=dR_jetpt"},
@@ -55,7 +57,7 @@ void driveBinsEloss(const char* inputDirArg = "") {
   for (const BasisVariant& v : variants)
     if (basisName == v.name) bv = &v;
   if (!bv) {
-    std::cerr << "driveBinsEloss: UNBIAS_BASIS=" << basisName << " is not a known variant (orig, fix1, fix2, one_signA, one_pairs, one_log, one_antikt, one_radii, one_eecnotes, one_sjnotes)" << std::endl;
+    std::cerr << "driveBinsEloss: UNBIAS_BASIS=" << basisName << " is not a known variant (orig, fix1, fix2, fix2_refeec, one_signA, one_pairs, one_log, one_antikt, one_radii, one_eecnotes, one_sjnotes)" << std::endl;
     return;
   }
   const char* subjetTermsFile = bv->subjetTermsFile;   // subjet (R, n) terms, see BASIS.md
